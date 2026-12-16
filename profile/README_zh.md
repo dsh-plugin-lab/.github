@@ -14,6 +14,7 @@
 | <a href="https://github.com/dsh-plugin-lab/dsh-plugin-debugging"><img src="https://raw.githubusercontent.com/dsh-plugin-lab/dsh-plugin-debugging/main/icon.svg" width="80" height="80" alt="dsh-plugin-debugging"></a> | [dsh-plugin-debugging](https://github.com/dsh-plugin-lab/dsh-plugin-debugging) | DSH 插件运行时诊断：区分实时生效、重启和热重载。 |
 | <a href="https://github.com/dsh-plugin-lab/dsh-dsml-rescue"><img src="https://raw.githubusercontent.com/dsh-plugin-lab/dsh-dsml-rescue/main/icon.svg" width="80" height="80" alt="dsh-dsml-rescue"></a> | [dsh-dsml-rescue](https://github.com/dsh-plugin-lab/dsh-dsml-rescue) | 工具调用以推理文本的形式漏出、导致一轮对话空转结束时，自动续上。 |
 | <a href="https://github.com/dsh-plugin-lab/dsh-harness-dispatcher"><img src="https://raw.githubusercontent.com/dsh-plugin-lab/dsh-harness-dispatcher/main/icon.svg" width="80" height="80" alt="dsh-harness-dispatcher"></a> | [dsh-harness-dispatcher](https://github.com/dsh-plugin-lab/dsh-harness-dispatcher) | 用固定任务跑受控的组装变体，并记录确定性轨迹。 |
+| <a href="https://github.com/dsh-plugin-lab/dsh-chatgpt2api-imagegen"><img src="https://raw.githubusercontent.com/dsh-plugin-lab/dsh-chatgpt2api-imagegen/main/icon.svg" width="80" height="80" alt="dsh-chatgpt2api-imagegen"></a> | [dsh-chatgpt2api-imagegen](https://github.com/dsh-plugin-lab/dsh-chatgpt2api-imagegen) | 支持后台作业、进度上报与模型可见输出的图片生成与编辑。 |
 
 ## 安装
 
