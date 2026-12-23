@@ -1,4 +1,5 @@
-# Release Drafter config: appends entries to a draft Release, categorized by PR labels.
+# Release Drafter config (format for release-drafter/release-drafter@v8): appends entries to a draft
+# Release, categorized by PR labels.
 #
 # It does NOT touch versions, create tags, or publish — the publish decision stays with a human.
 # Each repo has its own publish entry point (usually .github/workflows/release.yml).
@@ -15,6 +16,11 @@
 #
 # What is negotiable is therefore the category list. What is not: `tag-template` below, because the
 # publish flow reads it — see the note there.
+#
+# **v8 is a breaking config format.** The old `labels:` on a category, `exclude-labels:`,
+# `pre-exclude:`, `version-resolver:` and the unprefixed `$TITLE` / `$NUMBER` / `$AUTHOR` in
+# `change-template` all fail the run. Everything now lives under one `categories:` list (plus
+# `type: pre-exclude`, `type: version-resolver`) and the change line uses `$CHANGE_*`.
 
 name-template: 'v$RESOLVED_VERSION'
 # tag-template deliberately does NOT use v$RESOLVED_VERSION:
@@ -27,38 +33,64 @@ name-template: 'v$RESOLVED_VERSION'
 # exact tag. Changing it is not a config edit, it is a change to every release flow that reads it.
 tag-template: 'next'
 
-# Default categories. A repository whose labels differ overrides this whole file; see the header.
+# One list, two kinds of entry:
+#   - type: changelog (the default) — renders a section; the single entry without `when` is the
+#     catch-all for otherwise uncategorized changes (v8 cannot express that with `labels: ['*']`).
+#   - type: pre-exclude / type: version-resolver — filter, or pick the draft title's increment
+#     without rendering a section. Highest matching increment wins; the version-resolver entry
+#     without `when` is the fallback.
+#
+# A repository whose labels differ overrides this whole file; see the header.
 categories:
   - title: 'Features'
-    labels:
-      - 'enhancement'
+    when:
+      labels:
+        - 'enhancement'
   - title: 'Bug Fixes'
-    labels:
-      - 'bug'
+    when:
+      labels:
+        - 'bug'
   - title: 'Compatibility'
-    labels:
-      - 'compat'
+    when:
+      labels:
+        - 'compat'
   - title: 'Refactoring'
-    labels:
-      - 'refactor'
+    when:
+      labels:
+        - 'refactor'
   - title: 'Documentation'
-    labels:
-      - 'documentation'
+    when:
+      labels:
+        - 'documentation'
   # Catch-all: unlabeled PRs or labels not listed above land here.
   - title: 'Other Changes'
-    labels:
-      - '*'
-exclude-labels:
-  - 'skip-changelog'
-change-template: '- $TITLE (#$NUMBER) @$AUTHOR'
-change-title-escapes: '\<*_&'
+  # Dependency bumps and other "merged but invisible to users" changes get skip-changelog.
+  - type: 'pre-exclude'
+    when:
+      labels:
+        - 'skip-changelog'
+  # Versions are bumped explicitly per repo; the resolver result is only used for the draft title.
+  - type: 'version-resolver'
+    semver-increment: 'major'
+    when:
+      labels:
+        - 'breaking'
+  - type: 'version-resolver'
+    semver-increment: 'minor'
+    when:
+      labels:
+        - 'enhancement'
+  - type: 'version-resolver'
+    semver-increment: 'patch'
+    when:
+      labels:
+        - 'bug'
+        - 'compat'
+  - type: 'version-resolver'
+    semver-increment: 'patch'
 
-# Dependency bumps and other "merged but invisible to users" changes get skip-changelog.
-# Like the categories above, the label name is a repository's own choice.
-pre-exclude:
-  - title: 'skip-changelog'
-    labels:
-      - 'skip-changelog'
+change-template: '- $CHANGE_TITLE ($CHANGE_REFERENCE) $CHANGE_AUTHORS'
+change-title-escapes: '\<*_&'
 
 # Direct pushes without a PR: the draft is allowed to be empty; no error, no block.
 autolabeler: []
@@ -72,19 +104,3 @@ template: |
   $CHANGES
 
   **Draft by Release Drafter — not published.**
-version-resolver:
-  major:
-    labels:
-      - 'breaking'
-  minor:
-    labels:
-      - 'enhancement'
-  patch:
-    labels:
-      - 'bug'
-      - 'compat'
-  default: patch
-# Versions are bumped explicitly per repo; the resolver result is only used for the draft title.
-update-major-version: false
-minor-version: true
-patch-version: true
