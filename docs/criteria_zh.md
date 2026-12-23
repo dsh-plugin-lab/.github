@@ -34,7 +34,7 @@
 | 锁文件里**除了官方 registry 不出现别的地址**。pnpm 记的是 integrity 而不是 tarball 地址，所以断言查的是文件里出现的**每一个 `http(s)` URL** —— 出现一个就说明这份锁文件在镜像上生成过 | 必须一致 | 各仓一条红线断言（条数由脚本数，不写进文档）；`scripts/check-criteria.mjs` 从本仓再核一遍同一条件 |
 | **只用 pnpm**，`pnpm-lock.yaml` 是唯一锁文件 | 必须一致 | 模板里写明；迁移过的仓其 `.prettierignore` 由 `scaffold check` 对齐 |
 | 缺 peer 包 → 失败；只缺 dev → 警告并跳过 | 应当一致 | 判定逻辑共享（**默认失败**）；跟哪条宿主线由各仓定 |
-| peer 与 dev 的版本必须一致 | 必须一致 | 各仓一条红线断言 |
+| peer 与 dev 的版本必须一致。**例外 —— 非 `dsh-` 的官方配套包**（`@deepseek-ai/cordis`、`@deepseek-ai/schemastery` 等）：peer 是跨宿主线的并集，dev 钉住本仓实际验的那条线，且 dev 区间必须恰好落在 peer 并集的**一支**之内 | 必须一致 | 各仓一条红线断言；`scripts/check-criteria.mjs`（`peer-dev-versions`）通过 `scripts/lib/peer-dev.mjs` 再判同一规则，测试在 `scripts/test/`。例外存在的原因：pnpm 把并集解析到最高稳定版 —— dev 写成并集会装出稳定版配套包，挨着需要 alpha 线的宿主。两边写成同一区间永远通过 |
 | **四个死代码开关是下限，不是偏好**：`noUnusedLocals`、`noUnusedParameters`、`noImplicitReturns`、`noFallthroughCasesInSwitch` 在每个仓里都读到 `true`。ESLint 管编译器覆盖不到的那一层 | 必须一致 | 各仓一条红线断言这四个都是 `true`；`scripts/check-criteria.mjs` 从本仓再读一遍每个**不 `extends` 别的**根 `tsconfig*.json`（继承了的那份由它继承的那份回答）。**下限就是这四个，仓在上限多开什么是它自己的事**；strict 那一族（`strict` 及同伴）自成一节 |
 | 发布态不变量 | 必须一致 | 各仓 `check:release`（模板带一份，各仓**只追加**不删）；纯宿主插件可对 `files` 一项豁免，**宿主兼容区间不可豁免** |
 | 发布流程**不得**改写版本号 | 必须一致 | `check:release` 里的 `findVersionWrites`，**配反向控制**。改版本号是发布前的独立一步 |
