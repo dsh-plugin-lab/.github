@@ -1,1 +1,8 @@
-[]
+[
+  {
+    "repository": "dsh-chatgpt2api-imagegen",
+    "check": "redlines-present",
+    "reason": "The repository has no test/redlines.* file: its four test files cover behavior, not the org rules. Adding the rule-level assertions is a separate change; the gap is pre-existing and already recorded in the tracking issue.",
+    "trackedIn": "https://github.com/dsh-plugin-lab/.github/issues/19"
+  }
+]

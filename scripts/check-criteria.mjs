@@ -42,6 +42,7 @@ import { dirname, join } from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { discoverPlugins } from './lib/discover.mjs'
+import { judgePeerDev } from './lib/peer-dev.mjs'
 import { judgeFrontDoor } from './lib/front-door.mjs'
 import { judgeProfile, tableRows } from './lib/profile.mjs'
 import { judgeCaller, judgeSharedFlow } from './lib/release-flow.mjs'
@@ -80,11 +81,22 @@ function countTests(source) {
  * is validated on its own after splitting, not against one flat character class.
  */
 const SEMVER_ALTERNATIVE = /^[~^]?v?\d+(?:\.(?:\d+|[xX*])){0,2}(?:-[0-9A-Za-z][0-9A-Za-z.-]*)?$/u
+/** One comparator in a range set: an optional operator followed by an x-range version. */
+const SEMVER_COMPARATOR = /^(?:>=|<=|>|<|=)?v?\d+(?:\.(?:\d+|[xX*])){0,2}(?:-[0-9A-Za-z][0-9A-Za-z.-]*)?$/u
 
+/**
+ * Whether a range is a valid declaration: a union of alternatives, each either the shorthand
+ * (`^a || ~b`) or a space-separated comparator set (`>=a <b`) — the style a repository uses when
+ * its supported lines have to stop before the next major. Both are ordinary SemVer ranges.
+ */
 function isSemverRange(value) {
   if (typeof value !== 'string' || value.trim() === '') return false
   if (value.includes('workspace:')) return false
-  return value.split('||').every((part) => SEMVER_ALTERNATIVE.test(part.trim()))
+  return value.split('||').every((part) => {
+    const tokens = part.trim().split(/\s+/u)
+    if (tokens.length === 1) return SEMVER_ALTERNATIVE.test(tokens[0])
+    return tokens.every((token) => SEMVER_COMPARATOR.test(token))
+  })
 }
 
 /**
@@ -105,7 +117,31 @@ function withoutComments(source) {
 }
 
 /** Every `http(s)` URL in a lockfile. pnpm v9 records integrity, not tarball URLs — so any URL at
- *  all is a leftover from a lockfile generated against a mirror. */
+ *  all is a leftover from a lockfile generated against a mirror.
+ *
+ *  pnpm v11 copies the registry's `deprecated` message into the lockfile, and those messages carry
+ *  documentation links (`https://github.com/...`, `https://yuku.fyi/...`). They are text the
+ *  registry wrote, not an address pnpm fetched from, and the per-repository redline already strips
+ *  them. This checker must read the same lockfile the same way. */
+function lockfileWithoutRegistryProse(text) {
+  const kept = []
+  let blockIndent // when inside a `deprecated: |` block scalar, the indentation that ends it
+  for (const line of text.split('\n')) {
+    const indent = line.length - line.trimStart().length
+    if (blockIndent !== undefined) {
+      if (line.trim() === '' || indent > blockIndent) continue
+      blockIndent = undefined
+    }
+    if (/^\s*deprecated:\s*[|>][-+]?\s*$/u.test(line)) {
+      blockIndent = indent
+      continue
+    }
+    if (/^\s*deprecated:/u.test(line)) continue
+    kept.push(line)
+  }
+  return kept.join('\n')
+}
+
 function urlsIn(text) {
   return [...new Set(text.match(/https?:\/\/[^\s"',)]+/gu) ?? [])]
 }
@@ -234,7 +270,7 @@ const CHECKS = [
     async run(repository) {
       const lock = await repository.read('pnpm-lock.yaml')
       if (lock === undefined) return ['pnpm-lock.yaml is missing']
-      const foreign = urlsIn(lock).filter((url) => !/^https?:\/\/registry\.npmjs\.org\//u.test(url))
+      const foreign = urlsIn(lockfileWithoutRegistryProse(lock)).filter((url) => !/^https?:\/\/registry\.npmjs\.org\//u.test(url))
       return foreign.length === 0 ? [] : [...new Set(foreign.map((url) => `foreign registry URL: ${url}`))]
     },
   },
@@ -269,18 +305,10 @@ const CHECKS = [
   },
   {
     id: 'peer-dev-versions',
-    criterion: 'peer and dev versions must agree',
+    criterion: 'peer and dev versions must agree — companions may pin one host line in dev under a peer union',
     group: 'package.json',
-    async run(repository) {
-      const { manifest } = repository
-      const peer = manifest.peerDependencies ?? {}
-      const dev = manifest.devDependencies ?? {}
-      const problems = []
-      for (const [name, range] of Object.entries(peer)) {
-        if (!dev[name]) problems.push(`${name} is a peer but is not in devDependencies`)
-        else if (dev[name] !== range) problems.push(`${name}: peer "${range}" but dev "${dev[name]}"`)
-      }
-      return problems
+    run(repository) {
+      return judgePeerDev(repository.manifest)
     },
   },
   {
